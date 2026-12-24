@@ -1,0 +1,468 @@
+<meta name="dash-one-writer">
+<style>
+  /* Layout: a visual analysis — one finding stated up top around one number, then charts read top to bottom, each under a heading that says what it shows. */
+  .va { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); max-width: 880px; }
+  .va-kick { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); letter-spacing: .06em; margin: 0; }
+  .va-find { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.3; margin: 0; text-wrap: balance; }
+  .va-big { font-variant-numeric: tabular-nums; }
+  .va-lede { margin: 0; line-height: 1.75; max-width: 64ch; }
+  .va b, .va-num { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); }
+  .va-fig { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .va-fig h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); text-wrap: balance; }
+  .va-fig p { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.6; max-width: 70ch; }
+  .va-fig p.va-body { font-size: var(--cds-font-size-body); color: var(--color-fg); line-height: 1.75; }
+  .sx-chart { position: relative; width: 100%; }
+  .sx-chart svg { display: block; width: 100%; overflow: visible; }
+  .sx-chart text { fill: var(--cds-text-secondary); font-size: 11px; font-family: var(--font-anthropic-sans); }
+  .sx-chart .strong { fill: var(--color-fg); font-weight: 600; }
+  .sx-chart .axis line, .sx-chart .axis path { stroke: var(--cds-chart-axis); }
+  .sx-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; }
+  .va-legend { display: flex; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); flex-wrap: wrap; }
+  .va-legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .va-quote { margin: 0; line-height: 1.75; padding-left: var(--cds-pad-md); border-left: 3px solid var(--color-border-line); max-width: 64ch; }
+  .sx-list { display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); min-height: 20px; }
+  .sx-list div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 3px 0; border-bottom: 1px solid var(--color-border-line); }
+  .sx-list .k { color: var(--color-fg-muted); width: 2.6em; }
+  .sx-list .n { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); }
+  .sx-list .m { color: var(--color-fg-muted); }
+  .sx-warn { color: var(--color-warn); }
+  .sx-up { color: var(--color-ok); } .sx-down { color: var(--color-bad); }
+  .va-table-wrap { overflow-x: auto; }
+  .va-table { border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-width: 720px; width: 100%; }
+  .va-table th, .va-table td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .va-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .va-table .l { text-align: left; }
+  .va-table tr.me td { font-weight: var(--cds-font-weight-medium); background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+  .va-table td small { display: block; color: var(--color-fg-muted); font-weight: 400; }
+  .va-table td.top { background: color-mix(in srgb, var(--color-ok) 20%, transparent); }
+  .va-table td.bot { background: color-mix(in srgb, var(--color-bad) 18%, transparent); }
+  .va-foot { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  @media (prefers-reduced-motion: no-preference) {
+    .sx-chart svg { animation: va-in var(--cds-dur-slow) var(--cds-ease-out); }
+    @keyframes va-in { from { opacity: 0; } to { opacity: 1; } }
+  }
+</style>
+
+<article class="va">
+  <header id="finding">
+    <p class="va-kick">BBT 战情室 · <span data-draw="meta" data-source="meta" data-field="value" data-where="key=post_date">—</span> 结算后</p>
+    <h1 class="va-find">第 <span class="va-big" data-draw="meta" data-source="meta" data-field="value" data-where="key=rank">—</span> 名，离上一名 <span data-draw="meta" data-source="meta" data-field="value" data-where="key=above_manager">—</span> 只差 <span class="va-big" data-draw="meta" data-source="meta" data-field="value" data-where="key=gap_above">—</span> 分</h1>
+    <p class="va-lede" data-draw="finding-text" data-source="watch">—</p>
+  </header>
+
+  <section class="va-fig" id="fig-next">
+    <h2>哪几项离下一分最近</h2>
+    <p>右边绿色是追上一名还差多少，左边黄色是领先下一名多少，都换算成“我明天首发的预计产量”。不到 1 格，明天就可能变。比率项（投篮%、罚球%）只列差距。</p>
+    <div class="sx-chart" data-draw="fig" data-fig="next" data-h="300" data-source="watch" style="min-height: 300px"></div>
+  </section>
+
+  <section class="va-fig" id="fig-shape">
+    <h2>分是在哪几项上输给上一名的</h2>
+    <p data-draw="shape-text" data-source="categories">—</p>
+    <div class="va-legend"><span><i style="background: var(--color-fg)"></i>我</span><span><i style="border: 1px dashed var(--color-fg-muted)"></i>上一名</span></div>
+    <div class="sx-chart" data-draw="fig" data-fig="shape" data-h="260" data-source="categories" style="min-height: 260px"></div>
+  </section>
+
+  <section class="va-fig" id="fig-trend">
+    <h2>近 10 天哪些分项在变好</h2>
+    <p data-draw="trend-text" data-source="trend">—</p>
+    <div class="sx-chart" data-draw="fig" data-fig="trend" data-h="260" data-source="trend" style="min-height: 260px"></div>
+  </section>
+
+  <section class="va-fig" id="fig-pergame">
+    <h2>场均排行榜</h2>
+    <p>每项总数除以已出场次数（命中率照用），11 队排名，第 1 名 11 分。赛季末大家都打满 820 场，所以这张表更接近最终排名；“近 10 天”是同样算法只看最近 10 天。绿色是这项前 3，红色是后 3，数字下方是该项名次。</p>
+    <div class="va-table-wrap">
+      <table class="va-table" data-source="per_game" data-row-key="team">
+        <thead><tr><th>名次</th><th class="l">经理</th><th>场均积分</th><th>近 10 天</th><th>实际积分</th><th>已出场</th><th>得分</th><th>篮板</th><th>助攻</th><th>抢断</th><th>盖帽</th><th>三分</th><th>投篮%</th><th>罚球%</th></tr></thead>
+        <tbody data-draw="pg-table" data-source="per_game"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="va-fig" id="fig-yday">
+    <h2>上一个比赛日，总分是怎么变的</h2>
+    <p class="va-quote" data-draw="note" data-section="postgame" data-source="commentary" data-field="text" data-where="section=postgame">—</p>
+    <p class="sx-warn" data-draw="unfinished" data-source="meta"></p>
+    <div class="sx-chart" data-draw="fig" data-fig="yday" data-h="220" data-source="post_cats" style="min-height: 220px"></div>
+  </section>
+
+  <section class="va-fig" id="fig-where">
+    <h2>近 30 天的排名</h2>
+    <p>30 天前我们排第 <b data-draw="rank-then" data-source="history">—</b>。粗线是我，细线是其他 10 队。</p>
+    <div class="sx-chart" data-draw="fig" data-fig="where" data-h="260" data-source="history" style="min-height: 260px"></div>
+  </section>
+
+  <section class="va-fig" id="fig-tonight">
+    <h2>明晚 <span data-draw="meta" data-source="meta" data-field="value" data-where="key=pre_date">—</span> 首发 <span data-draw="meta" data-source="meta" data-field="value" data-where="key=starters">—</span> 人</h2>
+    <p class="va-quote" data-draw="note" data-section="pregame" data-source="commentary" data-field="text" data-where="section=pregame">—</p>
+    <div class="sx-list" data-draw="lineup" data-source="pregame"></div>
+    <p>下图是明天各队有比赛的健康球员数，右边是按场均推算的积分变化。</p>
+    <div class="sx-chart" data-draw="fig" data-fig="tonight" data-h="300" data-source="rivals" style="min-height: 300px"></div>
+  </section>
+
+  <p class="va-foot" id="foot">数据更新于 <span data-draw="meta" data-source="meta" data-field="value" data-where="key=generated_at">—</span>，每天太平洋时间晚上 10:15 左右自动更新。</p>
+</article>
+
+<script>
+  // Each dataset is one part of the nightly dashboard.json.
+  dash.loader('meta', {description: '取 dashboard.json 的 meta 部分', fn: ({answer}) => { if (!answer || !answer.meta) throw new Error('文件里没有 meta'); return answer.meta; }});
+  dash.loader('standings', {description: '取 dashboard.json 的 standings 部分', fn: ({answer}) => { if (!answer || !answer.standings) throw new Error('文件里没有 standings'); return answer.standings; }});
+  dash.loader('history', {description: '取 dashboard.json 的 history 部分', fn: ({answer}) => { if (!answer || !answer.history) throw new Error('文件里没有 history'); return answer.history; }});
+  dash.loader('categories', {description: '取 dashboard.json 的 categories 部分', fn: ({answer}) => { if (!answer || !answer.categories) throw new Error('文件里没有 categories'); return answer.categories; }});
+  dash.loader('per_game', {description: '取 dashboard.json 的 per_game 部分', fn: ({answer}) => { if (!answer || !answer.per_game) throw new Error('文件里没有 per_game'); return answer.per_game; }});
+  dash.loader('trend', {description: '取 dashboard.json 的 trend 部分', fn: ({answer}) => { if (!answer || !answer.trend) throw new Error('文件里没有 trend'); return answer.trend; }});
+  dash.loader('players', {description: '取 dashboard.json 的 players 部分', fn: ({answer}) => { if (!answer || !answer.players) throw new Error('文件里没有 players'); return answer.players; }});
+  dash.loader('injuries', {description: '取 dashboard.json 的 injuries 部分', fn: ({answer}) => { if (!answer || !answer.injuries) throw new Error('文件里没有 injuries'); return answer.injuries; }});
+  dash.loader('matchups', {description: '取 dashboard.json 的 matchups 部分', fn: ({answer}) => { if (!answer || !answer.matchups) throw new Error('文件里没有 matchups'); return answer.matchups; }});
+  dash.loader('pregame', {description: '取 dashboard.json 的 pregame 部分', fn: ({answer}) => { if (!answer || !answer.pregame) throw new Error('文件里没有 pregame'); return answer.pregame; }});
+  dash.loader('watch', {description: '取 dashboard.json 的 watch 部分', fn: ({answer}) => { if (!answer || !answer.watch) throw new Error('文件里没有 watch'); return answer.watch; }});
+  dash.loader('rivals', {description: '取 dashboard.json 的 rivals 部分', fn: ({answer}) => { if (!answer || !answer.rivals) throw new Error('文件里没有 rivals'); return answer.rivals; }});
+  dash.loader('post_teams', {description: '取 dashboard.json 的 post_teams 部分', fn: ({answer}) => { if (!answer || !answer.post_teams) throw new Error('文件里没有 post_teams'); return answer.post_teams; }});
+  dash.loader('post_cats', {description: '取 dashboard.json 的 post_cats 部分', fn: ({answer}) => { if (!answer || !answer.post_cats) throw new Error('文件里没有 post_cats'); return answer.post_cats; }});
+  dash.loader('post_players', {description: '取 dashboard.json 的 post_players 部分', fn: ({answer}) => { if (!answer || !answer.post_players) throw new Error('文件里没有 post_players'); return answer.post_players; }});
+  dash.loader('commentary', {description: '取 dashboard.json 的 commentary 部分（Claude 每晚写的点评）', fn: ({answer}) => { if (!answer || !answer.commentary) throw new Error('文件里没有 commentary'); return answer.commentary; }});
+
+  // Distance to the next point, in multiples of tomorrow's projected production.
+  dash.calc('chase', {
+    inputs: ['watch'],
+    title: '追分距离（以明日产量计）',
+    description: '计数项的差距除以我明天首发的预计产量：小于 1 表示一天之内就可能改变名次。',
+    fn: (watch) => watch.map((r) => {
+      const counting = !(r.cat === 'FG%' || r.cat === 'FT%');
+      const per = counting && r.my_add > 0 ? r.my_add : null;
+      return {
+        cat: r.cat,
+        days_up: per && r.gap_up !== null ? Math.round((r.gap_up / per) * 100) / 100 : null,
+        days_down: per && r.gap_down !== null ? Math.round((r.gap_down / per) * 100) / 100 : null,
+      };
+    }),
+  });
+</script>
+
+<script>
+  window.SX = {
+    step: 'where',
+    rows(id) { const d = dash.data(id); return d.status === 'ok' && Array.isArray(d.data) ? d.data : null; },
+    failed(id) { const s = dash.data(id).status; return s === 'error' || s === 'missing'; },
+    num(v, digits) { if (v === null || v === undefined || v === '') return '—'; const n = Number(v); return Number.isFinite(n) ? (digits === undefined ? String(n) : n.toFixed(digits)) : String(v); },
+    signed(v, digits) { const n = Number(v); if (!Number.isFinite(n)) return '—'; const s = digits === undefined ? String(Math.abs(n)) : Math.abs(n).toFixed(digits); return (n > 0 ? '+' : n < 0 ? '-' : '') + s; },
+    pct(v) { const n = Number(v); return Number.isFinite(n) ? n.toFixed(4).replace(/^(-?)0/, '$1') : '—'; },
+    isPct(c) { return c === 'FG%' || c === 'FT%'; },
+    cat: {PTS: '得分', REB: '篮板', AST: '助攻', STL: '抢断', BLK: '盖帽', '3PM': '三分', 'FG%': '投篮%', 'FT%': '罚球%'},
+    order: ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%'],
+    titles: {where: '近 30 天的排名', shape: '各分项积分：我 vs 上一名', next: '离下一分：以明天的产量计', trend: '场均折算积分：赛季 → 近 10 天', yday: '上一个比赛日：总分怎么变的', tonight: '明天各队有比赛的人数'},
+    sources: {where: 'history', shape: 'categories', next: 'watch', trend: 'trend', yday: 'post_cats', tonight: 'rivals'},
+    el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; },
+    mark(text, src, field, where) { const s = SX.el('b', null, text); s.dataset.source = src; s.dataset.field = field; if (where) s.dataset.where = where; return s; },
+    svg(el, W, H, label) {
+      el.querySelectorAll(':scope > p').forEach((n) => n.remove());
+      const s = d3.select(el).selectAll('svg').data([0]).join('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', label);
+      s.selectAll('*').remove();
+      return s;
+    },
+    tip(box) {
+      let t = box.querySelector(':scope > .sx-tip');
+      if (!t) { t = SX.el('div', 'sx-tip'); t.hidden = true; box.appendChild(t); }
+      return {
+        show(lines, x, y) {
+          t.replaceChildren(...lines.map((l, i) => { const d = SX.el('div', null, l); if (i === 0) d.style.fontWeight = '600'; return d; }));
+          t.hidden = false;
+          t.style.left = Math.max(0, Math.min(box.clientWidth - t.offsetWidth, x + 12)) + 'px';
+          t.style.top = Math.max(0, y - t.offsetHeight - 8) + 'px';
+        },
+        hide() { t.hidden = true; },
+      };
+    },
+    hover(sel, box, lines) { const tip = SX.tip(box); sel.on('mousemove', (ev) => { const [mx, my] = d3.pointer(ev, box); tip.show(lines(), mx, my); }).on('mouseleave', () => tip.hide()); },
+  };
+
+  // One function per chapter; each draws into `el` at width W and height H.
+  SX.charts = {
+    where(el, W, H) {
+      const rows = SX.rows('history'); if (!rows) return false;
+      const parse = d3.utcParse('%Y-%m-%d');
+      const periods = Array.from(new Set(rows.map((r) => r.period))).sort((a, b) => a - b).slice(-30);
+      const keep = new Set(periods);
+      const data = rows.filter((r) => keep.has(r.period)).map((r) => ({...r, d: parse(r.date)}));
+      const teams = d3.groups(data, (r) => r.team).map(([team, rs]) => ({team, manager: rs[0].manager, me: rs[0].is_me, rs: rs.sort((a, b) => a.period - b.period)}));
+      teams.sort((a, b) => a.me - b.me);
+      const m = {t: 8, r: 70, b: 22, l: 22};
+      const x = d3.scaleUtc().domain(d3.extent(data, (r) => r.d)).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain([1, 11]).range([m.t, H - m.b]);
+      const svg = SX.svg(el, W, H, '近 30 天各队排名变化，突出显示我的队');
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat(d3.utcFormat('%m/%d')));
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(11).tickFormat((d) => d)).select('.domain').remove();
+      const line = d3.line().x((r) => x(r.d)).y((r) => y(r.rank));
+      teams.forEach((t) => {
+        svg.append('path').attr('d', line(t.rs)).style('fill', 'none').style('stroke', t.me ? 'var(--color-fg)' : 'var(--cds-chart-muted)').style('stroke-width', t.me ? 3 : 1.2).style('opacity', t.me ? 1 : 0.55);
+        svg.append('text').attr('x', W - m.r + 6).attr('y', y(t.rs[t.rs.length - 1].rank) + 4).attr('class', t.me ? 'strong' : null).text(t.manager);
+      });
+      const tip = SX.tip(el);
+      const dates = periods.map((p) => data.find((r) => r.period === p).d);
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+        .on('mousemove', (ev) => {
+          const [mx, my] = d3.pointer(ev, el);
+          const i = d3.minIndex(dates, (d) => Math.abs(x(d) - mx));
+          const day = data.filter((r) => r.period === periods[i]).sort((a, b) => a.rank - b.rank);
+          const me = day.find((r) => r.is_me);
+          tip.show([d3.utcFormat('%m/%d')(dates[i]), `我：第 ${me.rank}，${me.points} 分`, `第 1：${day[0].manager} ${day[0].points}`], mx, my);
+        })
+        .on('mouseleave', () => tip.hide());
+      return true;
+    },
+    shape(el, W, H) {
+      const rows = SX.rows('categories'); if (!rows) return false;
+      const mine = rows.filter((r) => r.is_me);
+      const myTotal = d3.sum(mine, (r) => r.points);
+      const totals = d3.rollups(rows, (v) => d3.sum(v, (r) => r.points), (r) => r.team);
+      const above = totals.filter(([, t]) => t > myTotal).sort((a, b) => a[1] - b[1])[0];
+      const other = above ? rows.filter((r) => r.team === above[0]) : [];
+      const m = {t: 10, r: 10, b: 22, l: 50};
+      const rowH = (H - m.t - m.b) / SX.order.length;
+      const x = d3.scaleLinear().domain([0, 11]).range([m.l, W - m.r]);
+      const svg = SX.svg(el, W, H, '我在 8 个分项拿到的积分，与上一名对比');
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(11).tickFormat((d) => d));
+      SX.order.forEach((c, i) => {
+        const y = m.t + i * rowH;
+        const me = mine.find((r) => r.cat === c), o = other.find((r) => r.cat === c);
+        svg.append('text').attr('x', 0).attr('y', y + rowH / 2 + 4).attr('class', 'strong').text(SX.cat[c]);
+        if (me) svg.append('rect').attr('x', m.l).attr('y', y + rowH * 0.22).attr('width', x(me.points) - m.l).attr('height', rowH * 0.56).attr('rx', 2).style('fill', dash.colors[0]);
+        if (o) svg.append('rect').attr('x', m.l).attr('y', y + rowH * 0.12).attr('width', x(o.points) - m.l).attr('height', rowH * 0.76).attr('rx', 2)
+          .style('fill', 'none').style('stroke', 'var(--color-fg-muted)').style('stroke-dasharray', '3 2');
+        if (me) svg.append('text').attr('x', x(me.points) + 4).attr('y', y + rowH / 2 + 4).attr('class', 'strong').text(me.points);
+        const hit = svg.append('rect').attr('x', 0).attr('y', y).attr('width', W).attr('height', rowH).style('fill', 'transparent');
+        SX.hover(hit, el, () => [SX.cat[c], me ? `我 ${me.points} 分（${SX.isPct(c) ? SX.pct(me.value) : Math.round(me.value)}）` : '', o ? `${o.manager} ${o.points} 分（${SX.isPct(c) ? SX.pct(o.value) : Math.round(o.value)}）` : '']);
+      });
+      return true;
+    },
+    next(el, W, H) {
+      const rows = SX.rows('watch'); const ch = dash.data('chase');
+      if (!rows || ch.status !== 'ok' || !Array.isArray(ch.data)) return false;
+      const rowH = (H - 22) / rows.length, left = 50, mid = left + (W - left) / 2, half = (W - left) / 2 - 4, cap = 4;
+      const x = (d) => Math.min(cap, d) / cap * half;
+      const svg = SX.svg(el, W, H, '每个分项离上一名和下一名的距离，以明天预计产量为单位');
+      [1, 2, 3, 4].forEach((d) => [mid + x(d), mid - x(d)].forEach((px) => svg.append('line').attr('x1', px).attr('x2', px).attr('y1', 0).attr('y2', H - 18)
+        .style('stroke', d === 1 ? 'var(--cds-chart-reference)' : 'var(--cds-chart-grid)').style('stroke-dasharray', d === 1 ? '3 3' : null)));
+      svg.append('line').attr('x1', mid).attr('x2', mid).attr('y1', 0).attr('y2', H - 18).style('stroke', 'var(--cds-chart-axis)');
+      svg.append('text').attr('x', mid + x(1)).attr('y', H - 4).attr('text-anchor', 'middle').text('1 天');
+      svg.append('text').attr('x', mid - x(1)).attr('y', H - 4).attr('text-anchor', 'middle').text('1 天');
+      svg.append('text').attr('x', W).attr('y', H - 4).attr('text-anchor', 'end').text('追 →');
+      svg.append('text').attr('x', left).attr('y', H - 4).text('← 守');
+      rows.forEach((r, i) => {
+        const c = ch.data.find((z) => z.cat === r.cat) || {};
+        const y = i * rowH + 2;
+        const fmt = (v) => SX.isPct(r.cat) ? SX.pct(v) : SX.num(Math.round(v * 10) / 10);
+        svg.append('text').attr('x', 0).attr('y', y + rowH * 0.45).attr('class', 'strong').text(SX.cat[r.cat]);
+        svg.append('text').attr('x', 0).attr('y', y + rowH * 0.45 + 13).text(r.points + ' 分');
+        if (c.days_up !== null && c.days_up !== undefined) svg.append('rect').attr('x', mid).attr('y', y + rowH * 0.2).attr('width', Math.max(2, x(c.days_up))).attr('height', 10).attr('rx', 2).style('fill', 'var(--color-ok)').style('opacity', c.days_up <= 1 ? 1 : 0.45);
+        if (c.days_down !== null && c.days_down !== undefined) svg.append('rect').attr('x', mid - Math.max(2, x(c.days_down))).attr('y', y + rowH * 0.2).attr('width', Math.max(2, x(c.days_down))).attr('height', 10).attr('rx', 2).style('fill', 'var(--color-warn)').style('opacity', c.days_down <= 1 ? 1 : 0.45);
+        svg.append('text').attr('x', mid + 4).attr('y', y + rowH * 0.2 + 23).text(r.up_manager ? `差 ${r.up_manager} ${fmt(r.gap_up)}` : '已是第一');
+        svg.append('text').attr('x', mid - 4).attr('y', y + rowH * 0.2 + 23).attr('text-anchor', 'end').text(r.down_manager ? `领先 ${r.down_manager} ${fmt(r.gap_down)}` : '已是最后');
+      });
+      return true;
+    },
+    trend(el, W, H) {
+      const rows = SX.rows('trend'); if (!rows) return false;
+      const m = {t: 14, b: 22, l: 76, r: 76};
+      const y = d3.scaleLinear().domain([1, 11]).range([H - m.b, m.t]);
+      const xa = m.l, xb = W - m.r;
+      const svg = SX.svg(el, W, H, '每个分项赛季场均折算积分到近 10 天折算积分的变化');
+      svg.append('text').attr('x', xa).attr('y', H - 4).attr('text-anchor', 'middle').text('赛季场均');
+      svg.append('text').attr('x', xb).attr('y', H - 4).attr('text-anchor', 'middle').text('近 10 天');
+      [xa, xb].forEach((px) => svg.append('line').attr('x1', px).attr('x2', px).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-grid)'));
+      const spread = (vals) => { const out = vals.slice().sort((a, b) => a.y - b.y); for (let i = 1; i < out.length; i++) if (out[i].y - out[i - 1].y < 12) out[i].y = out[i - 1].y + 12; return out; };
+      rows.forEach((r) => {
+        const d = r.recent_points - r.per_game_points;
+        svg.append('line').attr('x1', xa).attr('x2', xb).attr('y1', y(r.per_game_points)).attr('y2', y(r.recent_points))
+          .style('stroke', d > 0 ? 'var(--color-ok)' : d < 0 ? 'var(--color-bad)' : 'var(--cds-chart-muted)').style('stroke-width', 2);
+        svg.append('circle').attr('cx', xa).attr('cy', y(r.per_game_points)).attr('r', 3.5).style('fill', 'var(--cds-chart-muted)');
+        svg.append('circle').attr('cx', xb).attr('cy', y(r.recent_points)).attr('r', 3.5).style('fill', 'var(--color-fg)');
+      });
+      spread(rows.map((r) => ({r, y: y(r.per_game_points)}))).forEach(({r, y: ly}) => svg.append('text').attr('x', xa - 8).attr('y', ly + 4).attr('text-anchor', 'end').text(`${SX.cat[r.cat]} ${r.per_game_points}`));
+      spread(rows.map((r) => ({r, y: y(r.recent_points)}))).forEach(({r, y: ly}) => svg.append('text').attr('x', xb + 8).attr('y', ly + 4).attr('class', 'strong').text(`${r.recent_points} ${SX.cat[r.cat]}`));
+      return true;
+    },
+    yday(el, W, H) {
+      const rows = SX.rows('post_cats'); if (!rows) return false;
+      const before = d3.sum(rows, (r) => r.points_before), after = d3.sum(rows, (r) => r.points_after);
+      const steps = [{k: '之前', v: before, base: 0, end: before, total: true}];
+      let run = before;
+      rows.forEach((r) => { steps.push({k: SX.cat[r.cat].replace('%', ''), v: r.change, base: run, end: run + r.change, r}); run += r.change; });
+      steps.push({k: '之后', v: after, base: 0, end: after, total: true});
+      const m = {t: 18, r: 6, b: 30, l: 30};
+      const lo = Math.max(0, Math.floor(d3.min(steps, (s) => (s.total ? s.end : Math.min(s.base, s.end))) - 4));
+      const hi = d3.max(steps, (s) => Math.max(s.total ? s.end : s.base, s.end)) + 1;
+      const x = d3.scaleBand().domain(steps.map((s, i) => i)).range([m.l, W - m.r]).padding(0.25);
+      const y = d3.scaleLinear().domain([lo, hi]).range([H - m.b, m.t]);
+      const svg = SX.svg(el, W, H, '上一个比赛日各分项对总积分的影响');
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4)).select('.domain').remove();
+      steps.forEach((s, i) => {
+        const y0 = s.total ? y(lo) : y(Math.max(s.base, s.end)), y1 = s.total ? y(s.end) : y(Math.min(s.base, s.end));
+        const top = Math.min(y0, y1), h = Math.max(1.5, Math.abs(y1 - y0));
+        svg.append('rect').attr('x', x(i)).attr('y', top).attr('width', x.bandwidth()).attr('height', h)
+          .style('fill', s.total ? 'var(--cds-chart-muted)' : s.v > 0 ? 'var(--color-ok)' : s.v < 0 ? 'var(--color-bad)' : 'var(--cds-chart-grid)');
+        svg.append('text').attr('x', x(i) + x.bandwidth() / 2).attr('y', top - 4).attr('text-anchor', 'middle').attr('class', s.total ? 'strong' : null).text(s.total ? SX.num(s.v) : s.v ? SX.signed(s.v, 1) : '');
+        svg.append('text').attr('x', x(i) + x.bandwidth() / 2).attr('y', H - m.b + 14).attr('text-anchor', 'middle').text(s.k);
+        if (s.r) {
+          const hit = svg.append('rect').attr('x', x(i)).attr('y', m.t).attr('width', x.bandwidth()).attr('height', H - m.t - m.b).style('fill', 'transparent');
+          SX.hover(hit, el, () => [SX.cat[s.r.cat], `积分 ${s.r.points_before} → ${s.r.points_after}`, s.r.passed_by ? `被 ${s.r.passed_by} 超过` : '没人超过我', s.r.passed ? `超过了 ${s.r.passed}` : '没超过谁']);
+        }
+      });
+      return true;
+    },
+    tonight(el, W, H) {
+      const rows = SX.rows('rivals'); if (!rows) return false;
+      const rowH = Math.min(30, (H - 4) / rows.length), left = 78, right = 52;
+      const x = d3.scaleLinear().domain([0, 10]).range([left, W - right]);
+      const svg = SX.svg(el, W, Math.max(H, rows.length * rowH + 4), '明天各队有比赛的健康球员数和预计积分变化');
+      rows.forEach((r, i) => {
+        const y = i * rowH + 2;
+        svg.append('text').attr('x', 0).attr('y', y + rowH / 2 + 4).attr('class', r.is_me ? 'strong' : null).text(r.manager);
+        svg.append('rect').attr('x', left).attr('y', y + rowH * 0.25).attr('width', Math.max(1, x(r.players) - left)).attr('height', rowH * 0.5).attr('rx', 2)
+          .style('fill', r.is_me ? dash.colors[0] : 'var(--cds-chart-muted)');
+        svg.append('text').attr('x', x(r.players) + 4).attr('y', y + rowH / 2 + 4).text(r.players + ' 人');
+        svg.append('text').attr('x', W).attr('y', y + rowH / 2 + 4).attr('text-anchor', 'end').attr('class', 'strong')
+          .style('fill', r.projected_change > 0 ? 'var(--color-ok)' : r.projected_change < 0 ? 'var(--color-bad)' : null).text(r.projected_change ? SX.signed(r.projected_change, 1) : '±0');
+      });
+      return true;
+    },
+  };
+</script>
+
+<script>
+  dash.draw('meta', (el) => {
+    const rows = SX.rows('meta');
+    if (!rows) { el.textContent = '—'; return; }
+    const key = (el.dataset.where || '').replace('key=', '');
+    const r = rows.find((x) => x.key === key);
+    const v = r ? r.value : null;
+    if (v === null || v === undefined || v === '') { el.textContent = '—'; return; }
+    el.textContent = el.dataset.fmt === 'signed' ? SX.signed(v, 1) : String(v);
+    if (el.dataset.fmt === 'signed') { el.classList.toggle('sx-up', Number(v) > 0); el.classList.toggle('sx-down', Number(v) < 0); }
+  });
+
+  dash.draw('note', (el) => {
+    const rows = SX.rows('commentary');
+    if (!rows) { el.textContent = SX.failed('commentary') ? '点评没能加载。' : '—'; return; }
+    const r = rows.find((x) => x.section === el.dataset.section);
+    el.textContent = r ? r.text : '今晚的点评还没写好。';
+  });
+
+  dash.draw('unfinished', (el) => {
+    const rows = SX.rows('meta');
+    const r = rows && rows.find((x) => x.key === 'unfinished');
+    el.textContent = r && r.value ? '生成时还有比赛没打完（' + r.value + '），按当时的数据算，第二天自动修正。' : '';
+  });
+
+
+
+  dash.draw('pg-table', (tb) => {
+    const rows = SX.rows('per_game');
+    if (!rows) { const tr = SX.el('tr'); const td = SX.el('td', 'l', SX.failed('per_game') ? '这张表没能加载。' : '—'); td.colSpan = 14; tr.appendChild(td); tb.replaceChildren(tr); return; }
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = SX.el('tr', r.is_me ? 'me' : null);
+      tr.dataset.key = r.team;
+      [r.pg_rank, r.manager, SX.num(r.pg_points, 1), SX.num(r.recent_points, 1), SX.num(r.points, 1), r.gp].forEach((v, i) => tr.appendChild(SX.el('td', i === 1 ? 'l' : null, v)));
+      SX.order.forEach((c) => {
+        const rk = r[c + '_rank'];
+        const td = SX.el('td', rk <= 3 ? 'top' : rk >= 9 ? 'bot' : null, SX.isPct(c) ? SX.pct(r[c]) : SX.num(r[c], c === 'PTS' ? 1 : 2));
+        td.appendChild(SX.el('small', null, '第 ' + rk));
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  });
+
+  dash.draw('rank-then', (el) => {
+    const rows = SX.rows('history');
+    if (!rows) { el.textContent = '—'; return; }
+    const periods = Array.from(new Set(rows.map((r) => r.period))).sort((a, b) => a - b);
+    const p = periods[Math.max(0, periods.length - 30)];
+    const r = rows.find((x) => x.period === p && x.is_me);
+    el.replaceChildren(r ? SX.mark(String(r.rank), 'history', 'rank', `period=${p}&team=${encodeURIComponent(r.team)}`) : document.createTextNode('—'));
+    if (r) el.appendChild(document.createTextNode(` 名（${r.date.slice(5).replace('-', '/')}）`));
+  });
+
+  dash.draw('shape-text', (el) => {
+    const rows = SX.rows('categories');
+    if (!rows) { el.textContent = '—'; return; }
+    const mine = rows.filter((r) => r.is_me);
+    const hi = d3.max(mine, (r) => r.points), lo = d3.min(mine, (r) => r.points);
+    const best = mine.filter((r) => r.points === hi).map((r) => SX.cat[r.cat]).join('、');
+    const worst = mine.filter((r) => r.points === lo).map((r) => SX.cat[r.cat]).join('、');
+    el.replaceChildren(
+      document.createTextNode('最强的是' + best + '（'), SX.mark(String(hi), 'categories', 'points', `team=${encodeURIComponent(mine[0].team)}&cat=${encodeURIComponent(mine.find((r) => r.points === hi).cat)}`),
+      document.createTextNode(' 分），最弱的是' + worst + '（'), SX.mark(String(lo), 'categories', 'points', `team=${encodeURIComponent(mine[0].team)}&cat=${encodeURIComponent(mine.find((r) => r.points === lo).cat)}`),
+      document.createTextNode(' 分）。'));
+  });
+
+  dash.draw('next-text', (el) => {
+    const rows = SX.rows('watch'); const ch = dash.data('chase');
+    if (!rows || ch.status !== 'ok' || !Array.isArray(ch.data)) { el.textContent = '—'; return; }
+    const parts = [];
+    const near = ch.data.filter((c) => c.days_up !== null && c.days_up <= 1).map((c) => rows.find((r) => r.cat === c.cat));
+    const risk = ch.data.filter((c) => c.days_down !== null && c.days_down <= 1).map((c) => rows.find((r) => r.cat === c.cat));
+    const say = (list, word, field, who) => list.forEach((r, i) => {
+      if (i) parts.push(document.createTextNode('、'));
+      parts.push(document.createTextNode(`${SX.cat[r.cat]}${word} ${r[who]} `), SX.mark(SX.num(r[field]), 'watch', field, `cat=${encodeURIComponent(r.cat)}`));
+    });
+    if (near.length) { parts.push(document.createTextNode('明天最有希望多拿分的：')); say(near, '差', 'gap_up', 'up_manager'); parts.push(document.createTextNode('。')); }
+    else parts.push(document.createTextNode('明天没有一天之内就能追上的分项。'));
+    if (risk.length) { parts.push(document.createTextNode('要守的：')); say(risk, '只领先', 'gap_down', 'down_manager'); parts.push(document.createTextNode('。')); }
+    el.replaceChildren(...parts);
+  });
+
+  dash.draw('trend-text', (el) => {
+    const rows = SX.rows('trend');
+    if (!rows) { el.textContent = '—'; return; }
+    const up = rows.filter((r) => r.recent_points > r.per_game_points).sort((a, b) => (b.recent_points - b.per_game_points) - (a.recent_points - a.per_game_points));
+    const down = rows.filter((r) => r.recent_points < r.per_game_points).sort((a, b) => (a.recent_points - a.per_game_points) - (b.recent_points - b.per_game_points));
+    const list = (rs) => rs.slice(0, 3).map((r) => `${SX.cat[r.cat]}（第 ${r.per_game_rank} → 第 ${r.recent_rank}）`).join('、');
+    el.textContent = (up.length ? `近 10 天变好的：${list(up)}。` : '近 10 天没有明显变好的分项。') + (down.length ? `在变差的：${list(down)}。` : '没有在变差的分项。');
+  });
+
+  dash.draw('lineup', (el) => {
+    const rows = SX.rows('pregame');
+    if (!rows) { el.replaceChildren(SX.el('p', null, SX.failed('pregame') ? '阵容数据没能加载。' : '—')); return; }
+    const list = rows.filter((r) => r.decision === '首发' || r.decision === '候补');
+    if (!list.length) { el.replaceChildren(SX.el('p', null, '明天没有球员有比赛。')); return; }
+    el.replaceChildren(...list.map((r) => {
+      const d = SX.el('div');
+      d.appendChild(SX.el('span', 'k', r.decision === '首发' ? r.slot : '候补'));
+      d.appendChild(SX.el('span', 'n', r.name));
+      d.appendChild(SX.el('span', 'm', `vs ${r.opp} · ${r.tip_et} 美东 · 对阵${r.grade}`));
+      if (r.status !== 'ACTIVE') d.appendChild(SX.el('span', 'sx-warn', '出战成疑'));
+      return d;
+    }));
+  });
+</script>
+
+<script>
+  // Each figure is one chart function from SX.charts, drawn at its own width.
+  dash.draw('fig', (el) => {
+    const k = el.dataset.fig, W = el.clientWidth || 360, H = Number(el.dataset.h) || 260;
+    const ok = SX.charts[k](el, W, H);
+    if (!ok) {
+      el.querySelectorAll(':scope > svg').forEach((n) => n.remove());
+      if (!el.querySelector(':scope > p')) el.appendChild(SX.el('p', null, SX.failed(SX.sources[k]) ? '这张图的数据没能加载。' : '—'));
+    }
+  });
+
+  // The finding, filled from the data: the closest categories to a point either way.
+  dash.draw('finding-text', (el) => {
+    const rows = SX.rows('watch'); const ch = dash.data('chase');
+    if (!rows || ch.status !== 'ok' || !Array.isArray(ch.data)) { el.textContent = '—'; return; }
+    const near = ch.data.filter((c) => c.days_up !== null && c.days_up <= 1).map((c) => rows.find((r) => r.cat === c.cat));
+    const risk = ch.data.filter((c) => c.days_down !== null && c.days_down <= 1).map((c) => rows.find((r) => r.cat === c.cat));
+    const parts = [];
+    const say = (list, word, field, who) => list.forEach((r, i) => {
+      if (i) parts.push(document.createTextNode('、'));
+      parts.push(document.createTextNode(`${SX.cat[r.cat]}${word} ${r[who]} `), SX.mark(SX.num(r[field]), 'watch', field, `cat=${encodeURIComponent(r.cat)}`));
+    });
+    if (near.length) { parts.push(document.createTextNode('最快的路是')); say(near, '差', 'gap_up', 'up_manager'); parts.push(document.createTextNode('，按明天首发的预计产量，一天就够。')); }
+    else parts.push(document.createTextNode('明天没有一天之内就能追上的分项，要靠几天的积累。'));
+    if (risk.length) { parts.push(document.createTextNode('同时要守住')); say(risk, '只领先', 'gap_down', 'down_manager'); parts.push(document.createTextNode('。')); }
+    el.replaceChildren(...parts);
+  });
+</script>

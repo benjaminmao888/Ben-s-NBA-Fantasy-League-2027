@@ -1,0 +1,681 @@
+<meta name="dash-one-writer">
+<style>
+  /* Layout: one scrolling page in the order of a night's decisions — tonight's lineup, distance to the next point,
+     the Roto scoreboard, yesterday, the trend, players; lookup tables fold away at the foot. */
+  .rx { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .rx-head { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .rx-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .rx-lede { margin: 0; line-height: 1.6; max-width: 62ch; }
+  .rx-lede b { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); }
+  .rx-strip { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); align-items: baseline; padding: var(--cds-pad-sm) 0; border-top: 1px solid var(--color-border-line); border-bottom: 1px solid var(--color-border-line); }
+  .rx-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rx-stat-l { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); letter-spacing: .04em; }
+  .rx-stat-v { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+  .rx-stat-v small { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .rx-nav { display: flex; gap: var(--cds-gap-sm); flex-wrap: wrap; font-size: var(--cds-font-size-caption); }
+  .rx-nav a { color: var(--color-fg-muted); text-decoration: none; border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 10px; }
+  .rx-nav a:hover, .rx-nav a:focus-visible { color: var(--color-fg); border-color: var(--color-fg); outline: none; }
+  .rx-sec { display: flex; flex-direction: column; gap: var(--cds-gap-md); scroll-margin-top: 12px; }
+  .rx-sec > h2 { font-size: var(--cds-font-size-heading); margin: 0; font-weight: var(--cds-font-weight-medium); display: flex; gap: var(--cds-gap-sm); align-items: baseline; flex-wrap: wrap; }
+  .rx-sec h3 { font-size: var(--cds-font-size-body); margin: 0; font-weight: var(--cds-font-weight-medium); }
+  .rx-kicker { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .rx-sub { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 70ch; line-height: 1.6; }
+  .rx-note { margin: 0; line-height: 1.75; max-width: 66ch; padding-left: var(--cds-pad-md); border-left: 3px solid var(--color-border-line); }
+  .rx-warn { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-warn); }
+  .rx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--cds-gap-lg); }
+  .rx-two > * { min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  /* Lineup board: ten slots in ESPN order. */
+  .rx-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; min-height: 80px; }
+  .rx-slot { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 8px 10px; background: var(--color-panel); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rx-slot.is-empty { background: none; border-style: dashed; color: var(--color-fg-muted); }
+  .rx-slot.is-dtd { border-color: color-mix(in srgb, var(--color-warn) 60%, var(--color-border-line)); }
+  .rx-slot-k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); display: flex; justify-content: space-between; gap: 6px; }
+  .rx-slot-n { font-weight: var(--cds-font-weight-medium); overflow-wrap: anywhere; }
+  .rx-slot-m { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .rx-g { font-size: var(--cds-font-size-caption); }
+  .rx-g.good { color: var(--color-ok); } .rx-g.hard { color: var(--color-bad); } .rx-g.dtd { color: var(--color-warn); }
+  .rx-lines { display: flex; flex-direction: column; gap: 4px; min-height: 20px; }
+  .rx-line { font-size: var(--cds-font-size-caption); display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: baseline; }
+  .rx-line b { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); }
+  .rx-line span { color: var(--color-fg-muted); }
+  .rx-tag { border: 1px solid var(--color-border-line); border-radius: 4px; padding: 0 6px; color: var(--color-fg-muted); white-space: nowrap; }
+  .rx-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 20px; }
+  .rx-chip { font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 1px 9px; color: var(--color-fg-muted); white-space: nowrap; }
+  /* Charts */
+  .rx-chart { position: relative; width: 100%; min-height: 140px; }
+  .rx-chart svg { display: block; width: 100%; overflow: visible; }
+  .rx-chart text { fill: var(--cds-text-secondary); font-size: 11px; font-family: var(--font-anthropic-sans); }
+  .rx-chart .strong { fill: var(--color-fg); font-weight: 600; }
+  .rx-chart .axis line, .rx-chart .axis path { stroke: var(--cds-chart-axis); }
+  .rx-chart .grid line { stroke: var(--cds-chart-grid); }
+  .rx-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; }
+  .rx-legend { display: flex; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); flex-wrap: wrap; }
+  .rx-legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+  /* Scoreboard grid */
+  .rx-score { display: grid; grid-template-columns: minmax(64px, 1.4fr) repeat(8, minmax(30px, 1fr)) minmax(40px, 1fr); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-width: 460px; }
+  .rx-score > div { padding: 5px 4px; text-align: center; border-bottom: 1px solid var(--color-border-line); }
+  .rx-score .h { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .rx-score .n { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rx-score .me { font-weight: 700; }
+  .rx-score .tot { font-weight: var(--cds-font-weight-medium); }
+  .rx-scroll { overflow-x: auto; width: 100%; }
+  /* Tables */
+  .rx-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .rx-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .rx-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .rx-table .l { text-align: left; }
+  .rx-table tr.is-me td { font-weight: 600; }
+  .rx-table tr.is-bench td { color: var(--color-fg-muted); }
+  .rx-up { color: var(--color-ok); } .rx-down { color: var(--color-bad); }
+  .rx-inj { display: flex; flex-direction: column; gap: 6px; min-height: 20px; }
+  .rx-inj div { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+  .rx-inj b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); margin-right: 6px; }
+  .rx-details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-sm); }
+  .rx-details summary { cursor: pointer; color: var(--color-fg-muted); }
+  .rx-details[open] summary { margin-bottom: var(--cds-gap-sm); }
+  .rx-howto { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.7; margin: 0; padding-left: 1.2em; max-width: 70ch; }
+  .rx-foot { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+</style>
+
+<div class="rx">
+  <header class="rx-head" id="top">
+    <h1 class="rx-title" id="title">BBT 战情室</h1>
+    <p class="rx-lede" id="lede">第 <b data-draw="meta" data-source="meta" data-field="value" data-where="key=rank">—</b> 名，<b data-draw="meta" data-source="meta" data-field="value" data-where="key=points">—</b> 分，上一个比赛日 <b data-draw="meta" data-fmt="signed" data-source="meta" data-field="value" data-where="key=change">—</b>；离 <b data-draw="meta" data-source="meta" data-field="value" data-where="key=above_manager">—</b> 还差 <b data-draw="meta" data-source="meta" data-field="value" data-where="key=gap_above">—</b> 分。明天建议首发 <b data-draw="meta" data-source="meta" data-field="value" data-where="key=starters">—</b> 人。</p>
+    <div class="rx-strip" id="strip">
+      <div class="rx-stat"><span class="rx-stat-l">排名</span><span class="rx-stat-v"><span data-draw="meta" data-source="meta" data-field="value" data-where="key=rank">—</span><small> / 11</small></span></div>
+      <div class="rx-stat"><span class="rx-stat-l">积分</span><span class="rx-stat-v" data-draw="meta" data-source="meta" data-field="value" data-where="key=points">—</span></div>
+      <div class="rx-stat"><span class="rx-stat-l">已用出场</span><span class="rx-stat-v"><span data-draw="meta" data-source="meta" data-field="value" data-where="key=gp_used">—</span><small> / <span data-draw="meta" data-source="meta" data-field="value" data-where="key=gp_cap">—</span></small></span></div>
+      <div class="rx-stat"><span class="rx-stat-l">比进度</span><span class="rx-stat-v"><span data-draw="meta" data-fmt="signed" data-source="meta" data-field="value" data-where="key=gp_pace">—</span><small> 场</small></span></div>
+    </div>
+    <nav class="rx-nav" aria-label="跳到">
+      <a href="#tonight">明晚阵容</a><a href="#nextpoint">离下一分</a><a href="#scoreboard">计分板</a><a href="#yesterday">复盘</a><a href="#trend">走势</a><a href="#players">球员</a><a href="#tables">查表</a>
+    </nav>
+  </header>
+
+  <section class="rx-sec" id="tonight" aria-labelledby="h-tonight">
+    <h2 id="h-tonight">明晚阵容 <span class="rx-kicker" data-draw="meta" data-source="meta" data-field="value" data-where="key=pre_date">—</span></h2>
+    <p class="rx-note" id="note-pre" data-draw="note" data-section="pregame" data-source="commentary" data-field="text" data-where="section=pregame">—</p>
+    <div class="rx-board" id="board" data-draw="board" data-source="pregame"></div>
+    <div class="rx-two">
+      <div id="backups">
+        <h3>候补和替补</h3>
+        <div class="rx-lines" data-draw="backups" data-source="pregame"></div>
+      </div>
+      <div id="idle">
+        <h3>明天没比赛或伤缺</h3>
+        <div class="rx-chips" data-draw="idle" data-source="pregame"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rx-sec" id="nextpoint" aria-labelledby="h-next">
+    <h2 id="h-next">离下一分有多远</h2>
+    <p class="rx-sub">右边是追上上一名还差多少，左边是领先下一名多少，都折算成“我明天首发的预计产量”的倍数：右边不到 1 格，明天就可能多拿 1 分；左边不到 1 格，说明一天就可能被追上。比率项（投篮%、罚球%）只列差距。</p>
+    <div class="rx-legend"><span><i style="background: var(--color-ok)"></i>追上一名</span><span><i style="background: var(--color-warn)"></i>领先下一名</span></div>
+    <div class="rx-chart" id="next-chart" data-draw="next" data-source="watch" style="min-height: 280px"></div>
+  </section>
+
+  <section class="rx-sec" id="scoreboard" aria-labelledby="h-score">
+    <h2 id="h-score">Roto 计分板</h2>
+    <p class="rx-sub">每格是该分项拿到的积分（11 分最高），颜色越深分越高；最后一列是总分。按总分排序。</p>
+    <div class="rx-scroll"><div class="rx-score" id="score-grid" data-draw="score" data-source="categories standings"></div></div>
+  </section>
+
+  <section class="rx-sec" id="yesterday" aria-labelledby="h-yday">
+    <h2 id="h-yday">复盘 <span class="rx-kicker" data-draw="meta" data-source="meta" data-field="value" data-where="key=post_date">—</span></h2>
+    <p class="rx-note" id="note-post" data-draw="note" data-section="postgame" data-source="commentary" data-field="text" data-where="section=postgame">—</p>
+    <p class="rx-warn" id="unfinished"><span data-draw="unfinished" data-source="meta" data-field="value" data-where="key=unfinished"></span></p>
+    <div class="rx-two">
+      <div id="waterfall">
+        <h3>积分怎么变的</h3>
+        <div class="rx-chart" data-draw="waterfall" data-source="post_cats" style="min-height: 220px"></div>
+      </div>
+      <div id="contrib">
+        <h3>谁贡献了多少</h3>
+        <p class="rx-sub">按分项权重折算，0 是联盟场均水平；灰色在板凳上，不计分。</p>
+        <div class="rx-chart" data-draw="contrib" data-source="post_players"></div>
+      </div>
+    </div>
+    <h3 id="h-league-day">联盟这一天</h3>
+    <div class="rx-chart" id="league-day" data-draw="league-day" data-source="post_teams"></div>
+  </section>
+
+  <section class="rx-sec" id="trend" aria-labelledby="h-trend">
+    <h2 id="h-trend">走势</h2>
+    <div class="rx-two">
+      <div id="bump">
+        <h3>排名变化（近 30 天）</h3>
+        <div class="rx-chart" data-draw="bump" data-source="history" style="min-height: 260px"></div>
+      </div>
+      <div id="slope">
+        <h3>赛季场均 → 近 10 天</h3>
+        <p class="rx-sub">场均排名折算成积分。赛季末大家都打满 820 场，场均排名基本就是最终排名。</p>
+        <div class="rx-chart" data-draw="slope" data-source="trend" style="min-height: 260px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rx-sec" id="players" aria-labelledby="h-players">
+    <h2 id="h-players">球员</h2>
+    <div class="rx-two">
+      <div id="values">
+        <h3>价值排序</h3>
+        <p class="rx-sub">权重：三分 1.5，助攻、抢断 1.3，得分、投篮、罚球 1.0，篮板 0.7，盖帽 0.6。竖线左边 10 人是主力。</p>
+        <div class="rx-chart" data-draw="values" data-source="players" style="min-height: 360px"></div>
+      </div>
+      <div id="inj">
+        <h3>伤病</h3>
+        <div class="rx-inj" data-draw="injuries" data-source="injuries"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rx-sec" id="tables" aria-labelledby="h-tables">
+    <h2 id="h-tables">查表</h2>
+    <details class="rx-details" id="d-standings">
+      <summary>积分榜</summary>
+      <div class="rx-scroll">
+        <table class="rx-table" data-source="standings" data-row-key="team">
+          <thead><tr><th data-field="rank">排名</th><th class="l" data-field="manager">经理</th><th data-field="points">积分</th><th data-field="change">当日</th><th data-field="gp">已出场</th><th data-field="games_left">剩余</th></tr></thead>
+          <tbody data-draw="t-standings"></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="rx-details" id="d-post-cats">
+      <summary>我的分项变化</summary>
+      <div class="rx-scroll">
+        <table class="rx-table" data-source="post_cats" data-row-key="cat">
+          <thead><tr><th class="l" data-field="cat">分项</th><th data-field="day">当日数据</th><th data-field="points_before">之前</th><th data-field="points_after">之后</th><th data-field="change">变化</th><th class="l" data-field="passed_by">被谁超过</th><th class="l" data-field="passed">超过了谁</th></tr></thead>
+          <tbody data-draw="t-post-cats"></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="rx-details" id="d-post-players">
+      <summary>我的球员数据（复盘日）</summary>
+      <div class="rx-scroll">
+        <table class="rx-table" data-source="post_players" data-row-key="name">
+          <thead><tr><th class="l" data-field="name">球员</th><th class="l" data-field="slot">位置</th><th data-field="min">分钟</th><th data-field="PTS">得分</th><th data-field="REB">篮板</th><th data-field="AST">助攻</th><th data-field="STL">抢断</th><th data-field="BLK">盖帽</th><th data-field="3PM">三分</th><th data-field="fg">投篮</th><th data-field="ft">罚球</th><th data-field="score">贡献</th></tr></thead>
+          <tbody data-draw="t-post-players"></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="rx-details" id="d-players">
+      <summary>球员场均数据</summary>
+      <div class="rx-scroll">
+        <table class="rx-table" data-source="players" data-row-key="name">
+          <thead><tr><th data-field="rank">顺位</th><th class="l" data-field="name">球员</th><th data-field="value">价值</th><th data-field="PTS">得分</th><th data-field="REB">篮板</th><th data-field="AST">助攻</th><th data-field="STL">抢断</th><th data-field="BLK">盖帽</th><th data-field="3PM">三分</th><th data-field="FG%">投篮%</th><th data-field="FT%">罚球%</th><th data-field="games_left">剩余场</th></tr></thead>
+          <tbody data-draw="t-players"></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="rx-details" id="d-matchups">
+      <summary>30 队防守和节奏</summary>
+      <div class="rx-scroll">
+        <table class="rx-table" data-source="matchups" data-row-key="team">
+          <thead><tr><th data-field="def_rank">防守排名</th><th class="l" data-field="name">球队</th><th data-field="def_rating">防守效率</th><th data-field="pace">节奏</th><th data-field="pace_rank">节奏排名</th><th data-field="opp_pts">放得分</th><th data-field="opp_reb">放篮板</th><th data-field="opp_ast">放助攻</th><th data-field="opp_3pm">放三分</th><th data-field="opp_blk">放盖帽</th><th data-field="opp_fg">放命中率</th></tr></thead>
+          <tbody data-draw="t-matchups"></tbody>
+        </table>
+      </div>
+    </details>
+    <details class="rx-details" id="d-rules">
+      <summary>阵容建议是怎么算的</summary>
+      <ul class="rx-howto">
+        <li>顺位 1 到 10 是主力，有比赛就上。</li>
+        <li>主力当天不到 5 人有比赛，才用替补补到 5 人左右；出场次数落后进度 5 场以上多补 1 人，超前 8 场以上少补 1 人。</li>
+        <li>替补顺位 11 到 13 碰上防守差、节奏快或正好放他擅长数据的对手（对阵“好”），可以多上 1 到 2 人。</li>
+        <li>出战成疑的首发标黄，最好的替补列为候补。</li>
+        <li>每天太平洋时间晚上 10:15 左右自动更新；当天复盘用实时数据，ESPN 结算后第二天自动修正。</li>
+      </ul>
+    </details>
+  </section>
+
+  <p class="rx-foot" id="foot">数据更新于 <span data-draw="meta" data-source="meta" data-field="value" data-where="key=generated_at">—</span>。</p>
+</div>
+
+<script>
+  // Each dataset is one part of the nightly dashboard.json.
+  dash.loader('meta', {description: '取 dashboard.json 的 meta 部分', fn: ({answer}) => { if (!answer || !answer.meta) throw new Error('文件里没有 meta'); return answer.meta; }});
+  dash.loader('standings', {description: '取 dashboard.json 的 standings 部分', fn: ({answer}) => { if (!answer || !answer.standings) throw new Error('文件里没有 standings'); return answer.standings; }});
+  dash.loader('history', {description: '取 dashboard.json 的 history 部分', fn: ({answer}) => { if (!answer || !answer.history) throw new Error('文件里没有 history'); return answer.history; }});
+  dash.loader('categories', {description: '取 dashboard.json 的 categories 部分', fn: ({answer}) => { if (!answer || !answer.categories) throw new Error('文件里没有 categories'); return answer.categories; }});
+  dash.loader('trend', {description: '取 dashboard.json 的 trend 部分', fn: ({answer}) => { if (!answer || !answer.trend) throw new Error('文件里没有 trend'); return answer.trend; }});
+  dash.loader('players', {description: '取 dashboard.json 的 players 部分', fn: ({answer}) => { if (!answer || !answer.players) throw new Error('文件里没有 players'); return answer.players; }});
+  dash.loader('injuries', {description: '取 dashboard.json 的 injuries 部分', fn: ({answer}) => { if (!answer || !answer.injuries) throw new Error('文件里没有 injuries'); return answer.injuries; }});
+  dash.loader('matchups', {description: '取 dashboard.json 的 matchups 部分', fn: ({answer}) => { if (!answer || !answer.matchups) throw new Error('文件里没有 matchups'); return answer.matchups; }});
+  dash.loader('pregame', {description: '取 dashboard.json 的 pregame 部分', fn: ({answer}) => { if (!answer || !answer.pregame) throw new Error('文件里没有 pregame'); return answer.pregame; }});
+  dash.loader('watch', {description: '取 dashboard.json 的 watch 部分', fn: ({answer}) => { if (!answer || !answer.watch) throw new Error('文件里没有 watch'); return answer.watch; }});
+  dash.loader('rivals', {description: '取 dashboard.json 的 rivals 部分', fn: ({answer}) => { if (!answer || !answer.rivals) throw new Error('文件里没有 rivals'); return answer.rivals; }});
+  dash.loader('post_teams', {description: '取 dashboard.json 的 post_teams 部分', fn: ({answer}) => { if (!answer || !answer.post_teams) throw new Error('文件里没有 post_teams'); return answer.post_teams; }});
+  dash.loader('post_cats', {description: '取 dashboard.json 的 post_cats 部分', fn: ({answer}) => { if (!answer || !answer.post_cats) throw new Error('文件里没有 post_cats'); return answer.post_cats; }});
+  dash.loader('post_players', {description: '取 dashboard.json 的 post_players 部分', fn: ({answer}) => { if (!answer || !answer.post_players) throw new Error('文件里没有 post_players'); return answer.post_players; }});
+  dash.loader('commentary', {description: '取 dashboard.json 的 commentary 部分（Claude 每晚写的点评）', fn: ({answer}) => { if (!answer || !answer.commentary) throw new Error('文件里没有 commentary'); return answer.commentary; }});
+</script>
+
+<script>
+  window.RX = {
+    rows(id) { const d = dash.data(id); return d.status === 'ok' && Array.isArray(d.data) ? d.data : null; },
+    failed(id) { const s = dash.data(id).status; return s === 'error' || s === 'missing'; },
+    num(v, digits) { if (v === null || v === undefined || v === '') return '—'; const n = Number(v); return Number.isFinite(n) ? (digits === undefined ? String(n) : n.toFixed(digits)) : String(v); },
+    signed(v, digits) { const n = Number(v); if (!Number.isFinite(n)) return '—'; const s = digits === undefined ? String(Math.abs(n)) : Math.abs(n).toFixed(digits); return (n > 0 ? '+' : n < 0 ? '-' : '') + s; },
+    pct(v) { const n = Number(v); return Number.isFinite(n) ? n.toFixed(4).replace(/^(-?)0/, '$1') : '—'; },
+    isPct(c) { return c === 'FG%' || c === 'FT%'; },
+    cat: {PTS: '得分', REB: '篮板', AST: '助攻', STL: '抢断', BLK: '盖帽', '3PM': '三分', 'FG%': '投篮%', 'FT%': '罚球%'},
+    slot: {PG: '控卫', SG: '分卫', SF: '小前', PF: '大前', C: '中锋', G: '后卫', F: '前锋', UT: '万能', BE: '板凳', IR: '伤病'},
+    status: {ACTIVE: '健康', DAY_TO_DAY: '出战成疑', QUESTIONABLE: '出战成疑', DOUBTFUL: '可能缺阵', OUT: '缺阵', PROBABLE: '大概率出战'},
+    el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; },
+    empty(el, id) { el.replaceChildren(RX.el('p', 'rx-sub', RX.failed(id) ? '这部分数据没能加载。' : '—')); },
+    svg(el, W, H, label) {
+      el.querySelectorAll(':scope > p').forEach((n) => n.remove());
+      const s = d3.select(el).selectAll('svg').data([0]).join('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', label);
+      s.selectAll('*').remove();
+      return s;
+    },
+    tip(box) {
+      let t = box.querySelector(':scope > .rx-tip');
+      if (!t) { t = RX.el('div', 'rx-tip'); t.hidden = true; box.appendChild(t); }
+      return {
+        show(lines, x, y) {
+          t.replaceChildren(...lines.map((l, i) => { const d = RX.el('div', null, l); if (i === 0) d.style.fontWeight = '600'; return d; }));
+          t.hidden = false;
+          t.style.left = Math.max(0, Math.min(box.clientWidth - t.offsetWidth, x + 12)) + 'px';
+          t.style.top = Math.max(0, y - t.offsetHeight - 8) + 'px';
+        },
+        hide() { t.hidden = true; },
+      };
+    },
+    hover(sel, box, lines) {
+      const tip = RX.tip(box);
+      sel.on('mousemove', (ev) => { const [mx, my] = d3.pointer(ev, box); tip.show(lines(), mx, my); }).on('mouseleave', () => tip.hide());
+    },
+    table(tb, id, cols, opts) {
+      const rows = RX.rows(id);
+      if (!rows) { const tr = RX.el('tr'); const td = RX.el('td', 'l', RX.failed(id) ? '这张表没能加载。' : '—'); td.colSpan = cols.length; tr.appendChild(td); tb.replaceChildren(tr); return; }
+      tb.replaceChildren(...rows.map((r) => {
+        const tr = RX.el('tr');
+        if (opts.key) tr.dataset.key = String(r[opts.key]);
+        if (r.is_me) tr.classList.add('is-me');
+        if (opts.rowClass) { const c = opts.rowClass(r); if (c) tr.classList.add(c); }
+        cols.forEach((c) => {
+          const td = RX.el('td', c.cls || null, c.fmt ? c.fmt(r[c.f], r) : (r[c.f] ?? '—'));
+          if (c.tone) { const k = c.tone(r[c.f], r); if (k) td.classList.add(k); }
+          tr.appendChild(td);
+        });
+        return tr;
+      }));
+    },
+    tone(v) { return v > 0 ? 'rx-up' : v < 0 ? 'rx-down' : null; },
+  };
+</script>
+
+<script>
+  dash.draw('meta', (el) => {
+    const rows = RX.rows('meta');
+    if (!rows) { el.textContent = '—'; return; }
+    const key = (el.dataset.where || '').replace('key=', '');
+    const r = rows.find((x) => x.key === key);
+    const v = r ? r.value : null;
+    if (v === null || v === undefined || v === '') { el.textContent = '—'; return; }
+    el.textContent = el.dataset.fmt === 'signed' ? RX.signed(v, 1) : String(v);
+    if (el.dataset.fmt === 'signed') { el.classList.toggle('rx-up', Number(v) > 0); el.classList.toggle('rx-down', Number(v) < 0); }
+  });
+
+  dash.draw('note', (el) => {
+    const rows = RX.rows('commentary');
+    if (!rows) { el.textContent = RX.failed('commentary') ? '点评没能加载。' : '—'; return; }
+    const r = rows.find((x) => x.section === el.dataset.section);
+    el.textContent = r ? r.text : '今晚的点评还没写好，先看下面的数据。';
+  });
+
+  dash.draw('unfinished', (el) => {
+    const rows = RX.rows('meta');
+    const r = rows && rows.find((x) => x.key === 'unfinished');
+    el.textContent = r && r.value ? '生成时还有比赛没打完（' + r.value + '），按当时的数据算，第二天自动修正。' : '';
+  });
+</script>
+
+<script>
+  // 明晚阵容
+  dash.draw('board', (el) => {
+    const rows = RX.rows('pregame');
+    if (!rows) { RX.empty(el, 'pregame'); return; }
+    const order = ['PG', 'SG', 'SF', 'PF', 'C', 'G', 'F', 'UT', 'UT', 'UT'];
+    const starters = rows.filter((r) => r.decision === '首发');
+    const used = new Set();
+    el.replaceChildren(...order.map((s) => {
+      const r = starters.find((x) => x.slot === s && !used.has(x.name));
+      const box = RX.el('div', 'rx-slot');
+      const k = RX.el('div', 'rx-slot-k');
+      k.appendChild(RX.el('span', null, s + ' · ' + RX.slot[s]));
+      if (!r) { box.classList.add('is-empty'); box.appendChild(k); box.appendChild(RX.el('div', 'rx-slot-m', '空着')); return box; }
+      used.add(r.name);
+      const g = RX.el('span', 'rx-g ' + (r.grade === '好' ? 'good' : r.grade === '难' ? 'hard' : ''), '对阵' + r.grade);
+      k.appendChild(g);
+      box.appendChild(k);
+      box.appendChild(RX.el('div', 'rx-slot-n', r.name));
+      box.appendChild(RX.el('div', 'rx-slot-m', `vs ${r.opp} · ${r.tip_et} 美东`));
+      if (r.status !== 'ACTIVE') { box.classList.add('is-dtd'); box.appendChild(RX.el('div', 'rx-g dtd', RX.status[r.status] || r.status)); }
+      return box;
+    }));
+  });
+
+  dash.draw('backups', (el) => {
+    const rows = RX.rows('pregame');
+    if (!rows) { RX.empty(el, 'pregame'); return; }
+    const list = rows.filter((r) => r.decision === '候补' || r.decision === '替补');
+    if (!list.length) { el.replaceChildren(RX.el('p', 'rx-sub', '有比赛的人都首发了。')); return; }
+    el.replaceChildren(...list.map((r) => {
+      const d = RX.el('div', 'rx-line');
+      d.appendChild(RX.el('span', 'rx-tag', r.decision));
+      d.appendChild(RX.el('b', null, r.name));
+      d.appendChild(RX.el('span', null, `vs ${r.opp} · ${r.tip_et} 美东 · 对阵${r.grade} · 顺位 ${r.rank ?? '—'}`));
+      if (r.reason) d.appendChild(RX.el('span', null, r.reason));
+      return d;
+    }));
+  });
+
+  dash.draw('idle', (el) => {
+    const rows = RX.rows('pregame');
+    if (!rows) { RX.empty(el, 'pregame'); return; }
+    const list = rows.filter((r) => r.decision === '无比赛' || r.decision === '伤缺');
+    if (!list.length) { el.replaceChildren(RX.el('p', 'rx-sub', '全员都有比赛。')); return; }
+    el.replaceChildren(...list.map((r) => RX.el('span', 'rx-chip', `${r.name}${r.decision === '伤缺' ? '（伤缺）' : ''}`)));
+  });
+</script>
+
+<script>
+  // 离下一分有多远: gaps measured in multiples of tomorrow's projected production.
+  dash.calc('chase', {
+    inputs: ['watch'],
+    title: '追分距离（以明日产量计）',
+    description: '计数项的差距除以我明天首发的预计产量：小于 1 表示一天之内就可能改变名次。',
+    fn: (watch) => watch.map((r) => {
+      const counting = !(r.cat === 'FG%' || r.cat === 'FT%');
+      const per = counting && r.my_add > 0 ? r.my_add : null;
+      return {
+        cat: r.cat,
+        days_up: per && r.gap_up !== null ? Math.round((r.gap_up / per) * 100) / 100 : null,
+        days_down: per && r.gap_down !== null ? Math.round((r.gap_down / per) * 100) / 100 : null,
+      };
+    }),
+  });
+
+  dash.draw('next', (el) => {
+    const rows = RX.rows('watch');
+    const ch = dash.data('chase');
+    if (!rows || ch.status !== 'ok' || !Array.isArray(ch.data)) { RX.empty(el, 'watch'); return; }
+    const W = el.clientWidth || 340, rowH = 34, left = 50, H = rows.length * rowH + 22;
+    const mid = left + (W - left) / 2, cap = 4;
+    const half = (W - left) / 2 - 4;
+    const x = (d) => Math.min(cap, d) / cap * half;
+    const svg = RX.svg(el, W, H, '每个分项离上一名和下一名的距离，以明天预计产量为单位');
+    [1, 2, 3, 4].forEach((d) => {
+      [mid + x(d), mid - x(d)].forEach((px) => svg.append('line').attr('x1', px).attr('x2', px).attr('y1', 0).attr('y2', H - 18)
+        .style('stroke', d === 1 ? 'var(--cds-chart-reference)' : 'var(--cds-chart-grid)').style('stroke-dasharray', d === 1 ? '3 3' : null));
+    });
+    svg.append('line').attr('x1', mid).attr('x2', mid).attr('y1', 0).attr('y2', H - 18).style('stroke', 'var(--cds-chart-axis)');
+    svg.append('text').attr('x', mid + x(1)).attr('y', H - 4).attr('text-anchor', 'middle').text('1 天');
+    svg.append('text').attr('x', mid - x(1)).attr('y', H - 4).attr('text-anchor', 'middle').text('1 天');
+    svg.append('text').attr('x', W).attr('y', H - 4).attr('text-anchor', 'end').text('≥4 天 → 追');
+    svg.append('text').attr('x', left).attr('y', H - 4).text('守 ←');
+    rows.forEach((r, i) => {
+      const c = ch.data.find((z) => z.cat === r.cat) || {};
+      const y = i * rowH + 4;
+      const fmt = (v) => RX.isPct(r.cat) ? RX.pct(v) : RX.num(Math.round(v * 10) / 10);
+      svg.append('text').attr('x', 0).attr('y', y + 15).attr('class', 'strong').text(RX.cat[r.cat]);
+      svg.append('text').attr('x', 0).attr('y', y + 28).text(r.points + ' 分');
+      if (c.days_up !== null && c.days_up !== undefined) {
+        svg.append('rect').attr('x', mid).attr('y', y + 6).attr('width', Math.max(2, x(c.days_up))).attr('height', 11).attr('rx', 2)
+          .style('fill', 'var(--color-ok)').style('opacity', c.days_up <= 1 ? 1 : 0.45);
+      }
+      if (c.days_down !== null && c.days_down !== undefined) {
+        svg.append('rect').attr('x', mid - Math.max(2, x(c.days_down))).attr('y', y + 6).attr('width', Math.max(2, x(c.days_down))).attr('height', 11).attr('rx', 2)
+          .style('fill', 'var(--color-warn)').style('opacity', c.days_down <= 1 ? 1 : 0.45);
+      }
+      const up = r.up_manager ? `差 ${r.up_manager} ${fmt(r.gap_up)}` : '已是第一';
+      const dn = r.down_manager ? `领先 ${r.down_manager} ${fmt(r.gap_down)}` : '已是最后';
+      svg.append('text').attr('x', mid + 4).attr('y', y + 29).text(up);
+      svg.append('text').attr('x', mid - 4).attr('y', y + 29).attr('text-anchor', 'end').text(dn);
+      const hit = svg.append('rect').attr('x', 0).attr('y', y).attr('width', W).attr('height', rowH).style('fill', 'transparent');
+      RX.hover(hit, el, () => [RX.cat[r.cat], `现在 ${fmt(r.value)}，${r.points} 分`, up, dn,
+        `明日首发预计 ${RX.isPct(r.cat) ? RX.signed(r.my_add, 4) : '+' + fmt(r.my_add)}，预计积分 ${r.projected_points}`]);
+    });
+  });
+</script>
+
+<script>
+  // Roto 计分板
+  dash.draw('score', (el) => {
+    const cats = RX.rows('categories'), st = RX.rows('standings');
+    if (!cats || !st) { RX.empty(el, cats ? 'standings' : 'categories'); return; }
+    const order = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%'];
+    const cells = [RX.el('div', 'h n', '经理'), ...order.map((c) => RX.el('div', 'h', RX.cat[c])), RX.el('div', 'h', '总分')];
+    const enc = (s) => encodeURIComponent(s);
+    st.slice().sort((a, b) => a.rank - b.rank).forEach((t) => {
+      cells.push(RX.el('div', 'n' + (t.is_me ? ' me' : ''), t.manager));
+      order.forEach((c) => {
+        const r = cats.find((x) => x.team === t.team && x.cat === c);
+        const d = RX.el('div', t.is_me ? 'me' : '', r ? RX.num(r.points) : '—');
+        if (r) {
+          d.dataset.source = 'categories'; d.dataset.field = 'points'; d.dataset.where = `team=${enc(t.team)}&cat=${enc(c)}`;
+          d.style.background = `color-mix(in srgb, var(--color-fg) ${Math.round((r.points - 1) / 10 * 22)}%, transparent)`;
+          d.title = `${RX.cat[c]} ${RX.isPct(c) ? RX.pct(r.value) : RX.num(Math.round(r.value))}`;
+        }
+        cells.push(d);
+      });
+      const tot = RX.el('div', 'tot' + (t.is_me ? ' me' : ''), RX.num(t.points, 1));
+      tot.dataset.source = 'standings'; tot.dataset.field = 'points'; tot.dataset.where = `team=${enc(t.team)}`;
+      cells.push(tot);
+    });
+    el.replaceChildren(...cells);
+  });
+</script>
+
+<script>
+  // 复盘
+  dash.draw('waterfall', (el) => {
+    const rows = RX.rows('post_cats');
+    if (!rows) { RX.empty(el, 'post_cats'); return; }
+    const before = d3.sum(rows, (r) => r.points_before), after = d3.sum(rows, (r) => r.points_after);
+    const steps = [{k: '之前', v: before, base: 0, end: before, total: true}];
+    let run = before;
+    rows.forEach((r) => { steps.push({k: RX.cat[r.cat], v: r.change, base: run, end: run + r.change, r}); run += r.change; });
+    steps.push({k: '之后', v: after, base: 0, end: after, total: true});
+    const W = el.clientWidth || 320, H = 220, m = {t: 18, r: 6, b: 34, l: 30};
+    // Axis starts a few points under the lowest running total, so a one-point change is visible.
+    const lo = Math.max(0, Math.floor(d3.min(steps, (s) => (s.total ? s.end : Math.min(s.base, s.end))) - 4));
+    const hi = d3.max(steps, (s) => Math.max(s.total ? s.end : s.base, s.end)) + 1;
+    const x = d3.scaleBand().domain(steps.map((s, i) => i)).range([m.l, W - m.r]).padding(0.25);
+    const y = d3.scaleLinear().domain([lo, hi]).range([H - m.b, m.t]);
+    const svg = RX.svg(el, W, H, '上一个比赛日各分项对总积分的影响');
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat('')).select('.domain').remove();
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4)).select('.domain').remove();
+    steps.forEach((s, i) => {
+      const y0 = s.total ? y(lo) : y(Math.max(s.base, s.end)), y1 = s.total ? y(s.end) : y(Math.min(s.base, s.end));
+      const top = Math.min(y0, y1), h = Math.max(s.v === 0 && !s.total ? 1.5 : 1, Math.abs(y1 - y0));
+      svg.append('rect').attr('x', x(i)).attr('y', top).attr('width', x.bandwidth()).attr('height', h)
+        .style('fill', s.total ? 'var(--cds-chart-muted)' : s.v > 0 ? 'var(--color-ok)' : s.v < 0 ? 'var(--color-bad)' : 'var(--cds-chart-grid)');
+      svg.append('text').attr('x', x(i) + x.bandwidth() / 2).attr('y', top - 4).attr('text-anchor', 'middle').attr('class', s.total ? 'strong' : null)
+        .text(s.total ? RX.num(s.v) : s.v ? RX.signed(s.v, 1) : '');
+      svg.append('text').attr('x', x(i) + x.bandwidth() / 2).attr('y', H - m.b + 14).attr('text-anchor', 'middle').text(s.k.replace('%', ''));
+      if (s.r) {
+        const hit = svg.append('rect').attr('x', x(i)).attr('y', m.t).attr('width', x.bandwidth()).attr('height', H - m.t - m.b).style('fill', 'transparent');
+        RX.hover(hit, el, () => [s.k, `积分 ${s.r.points_before} → ${s.r.points_after}`, `当日 ${RX.isPct(s.r.cat) ? RX.signed(s.r.day, 4) : '+' + RX.num(s.r.day)}`,
+          s.r.passed_by ? `被 ${s.r.passed_by} 超过` : '没人超过我', s.r.passed ? `超过了 ${s.r.passed}` : '没超过谁']);
+      }
+    });
+  });
+
+  dash.draw('contrib', (el) => {
+    const rows = RX.rows('post_players');
+    if (!rows) { RX.empty(el, 'post_players'); return; }
+    if (!rows.length) { el.replaceChildren(RX.el('p', 'rx-sub', '那天没人上场。')); return; }
+    const W = el.clientWidth || 320, rowH = 26, left = Math.min(130, W * 0.38), right = 44, H = rows.length * rowH + 4;
+    const ext = Math.max(2, d3.max(rows, (r) => Math.abs(r.score)));
+    const x = d3.scaleLinear().domain([-ext, ext]).range([left, W - right]);
+    const svg = RX.svg(el, W, H, '复盘日每名球员的加权贡献');
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H).style('stroke', 'var(--cds-chart-axis)');
+    rows.forEach((r, i) => {
+      const y = i * rowH + 2;
+      svg.append('text').attr('x', 0).attr('y', y + 16).attr('class', r.active ? 'strong' : null).text(r.name.length > 16 ? r.name.split(' ').slice(-1)[0] : r.name);
+      const x0 = x(Math.min(0, r.score)), x1 = x(Math.max(0, r.score));
+      svg.append('rect').attr('x', x0).attr('y', y + 6).attr('width', Math.max(1, x1 - x0)).attr('height', 13).attr('rx', 2)
+        .style('fill', !r.active ? 'var(--cds-chart-muted)' : r.score >= 0 ? 'var(--color-ok)' : 'var(--color-bad)').style('opacity', r.active ? 1 : 0.6);
+      svg.append('text').attr('x', W).attr('y', y + 16).attr('text-anchor', 'end').text(RX.signed(r.score, 1));
+      const hit = svg.append('rect').attr('x', 0).attr('y', y).attr('width', W).attr('height', rowH).style('fill', 'transparent');
+      RX.hover(hit, el, () => [r.name + (r.active ? '' : '（板凳）'), `${r.PTS} 分 ${r.REB} 板 ${r.AST} 助 ${r.STL} 断 ${r.BLK} 帽 ${r['3PM']} 三分`, `投篮 ${r.fg}，罚球 ${r.ft}，${r.min} 分钟`]);
+    });
+  });
+
+  dash.draw('league-day', (el) => {
+    const rows = RX.rows('post_teams');
+    if (!rows) { RX.empty(el, 'post_teams'); return; }
+    const W = el.clientWidth || 340, rowH = 22, left = 76, right = 120, H = rows.length * rowH + 4;
+    const ext = Math.max(1, d3.max(rows, (r) => Math.abs(r.change)));
+    const x = d3.scaleLinear().domain([-ext, ext]).range([left, W - right]);
+    const svg = RX.svg(el, W, H, '上一个比赛日各队积分变化和上场人数');
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H).style('stroke', 'var(--cds-chart-axis)');
+    rows.forEach((r, i) => {
+      const y = i * rowH + 2;
+      svg.append('text').attr('x', 0).attr('y', y + 14).attr('class', r.is_me ? 'strong' : null).text(r.manager);
+      const x0 = x(Math.min(0, r.change)), x1 = x(Math.max(0, r.change));
+      svg.append('rect').attr('x', x0).attr('y', y + 4).attr('width', Math.max(1, x1 - x0)).attr('height', 12).attr('rx', 2)
+        .style('fill', r.change > 0 ? 'var(--color-ok)' : r.change < 0 ? 'var(--color-bad)' : 'var(--cds-chart-muted)').style('opacity', r.is_me ? 1 : 0.5);
+      svg.append('text').attr('x', W - right + 8).attr('y', y + 14).attr('class', r.is_me ? 'strong' : null)
+        .text(`${r.change ? RX.signed(r.change, 1) : '±0'}  上场 ${r.gp}  ${r.PTS} 分`);
+    });
+  });
+</script>
+
+<script>
+  // 走势
+  dash.draw('bump', (el) => {
+    const rows = RX.rows('history');
+    if (!rows) { RX.empty(el, 'history'); return; }
+    const parse = d3.utcParse('%Y-%m-%d');
+    const periods = Array.from(new Set(rows.map((r) => r.period))).sort((a, b) => a - b).slice(-30);
+    const keep = new Set(periods);
+    const data = rows.filter((r) => keep.has(r.period)).map((r) => ({...r, d: parse(r.date)}));
+    const teams = d3.groups(data, (r) => r.team).map(([team, rs]) => ({team, manager: rs[0].manager, me: rs[0].is_me, rs: rs.sort((a, b) => a.period - b.period)}));
+    teams.sort((a, b) => a.me - b.me);
+    const W = el.clientWidth || 320, H = 260, m = {t: 8, r: 70, b: 22, l: 22};
+    const x = d3.scaleUtc().domain(d3.extent(data, (r) => r.d)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([1, 11]).range([m.t, H - m.b]);
+    const svg = RX.svg(el, W, H, '近 30 天各队排名变化，突出显示我的队');
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat(d3.utcFormat('%m/%d')));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(11).tickFormat((d) => d)).select('.domain').remove();
+    const line = d3.line().x((r) => x(r.d)).y((r) => y(r.rank));
+    teams.forEach((t) => {
+      svg.append('path').attr('d', line(t.rs)).style('fill', 'none').style('stroke', t.me ? 'var(--color-fg)' : 'var(--cds-chart-muted)')
+        .style('stroke-width', t.me ? 3 : 1.2).style('opacity', t.me ? 1 : 0.6);
+      const last = t.rs[t.rs.length - 1];
+      svg.append('text').attr('x', W - m.r + 6).attr('y', y(last.rank) + 4).attr('class', t.me ? 'strong' : null).text(t.manager);
+    });
+    const tip = RX.tip(el);
+    const dates = periods.map((p) => data.find((r) => r.period === p).d);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+      .on('mousemove', (ev) => {
+        const [mx, my] = d3.pointer(ev, el);
+        const i = d3.minIndex(dates, (d) => Math.abs(x(d) - mx));
+        const day = data.filter((r) => r.period === periods[i]).sort((a, b) => a.rank - b.rank);
+        const me = day.find((r) => r.is_me);
+        tip.show([d3.utcFormat('%m/%d')(dates[i]), `我：第 ${me.rank}，${me.points} 分`, `第 1：${day[0].manager} ${day[0].points}`], mx, my);
+      })
+      .on('mouseleave', () => tip.hide());
+  });
+
+  dash.draw('slope', (el) => {
+    const rows = RX.rows('trend');
+    if (!rows) { RX.empty(el, 'trend'); return; }
+    const W = el.clientWidth || 320, H = 260, m = {t: 14, b: 22, l: 70, r: 70};
+    const y = d3.scaleLinear().domain([1, 11]).range([H - m.b, m.t]);
+    const xa = m.l, xb = W - m.r;
+    const svg = RX.svg(el, W, H, '每个分项赛季场均折算积分到近 10 天折算积分的变化');
+    svg.append('text').attr('x', xa).attr('y', H - 4).attr('text-anchor', 'middle').text('赛季场均');
+    svg.append('text').attr('x', xb).attr('y', H - 4).attr('text-anchor', 'middle').text('近 10 天');
+    [xa, xb].forEach((px) => svg.append('line').attr('x1', px).attr('x2', px).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-grid)'));
+    const spread = (vals) => { const out = vals.map((v) => ({...v})); out.sort((a, b) => a.y - b.y); for (let i = 1; i < out.length; i++) if (out[i].y - out[i - 1].y < 12) out[i].y = out[i - 1].y + 12; return out; };
+    const L = spread(rows.map((r) => ({r, y: y(r.per_game_points)}))), R = spread(rows.map((r) => ({r, y: y(r.recent_points)})));
+    rows.forEach((r) => {
+      const d = r.recent_points - r.per_game_points;
+      svg.append('line').attr('x1', xa).attr('x2', xb).attr('y1', y(r.per_game_points)).attr('y2', y(r.recent_points))
+        .style('stroke', d > 0 ? 'var(--color-ok)' : d < 0 ? 'var(--color-bad)' : 'var(--cds-chart-muted)').style('stroke-width', 2);
+      svg.append('circle').attr('cx', xa).attr('cy', y(r.per_game_points)).attr('r', 3.5).style('fill', 'var(--cds-chart-muted)');
+      svg.append('circle').attr('cx', xb).attr('cy', y(r.recent_points)).attr('r', 3.5).style('fill', 'var(--color-fg)');
+    });
+    L.forEach(({r, y: ly}) => svg.append('text').attr('x', xa - 8).attr('y', ly + 4).attr('text-anchor', 'end').text(`${RX.cat[r.cat]} ${r.per_game_points}`));
+    R.forEach(({r, y: ly}) => svg.append('text').attr('x', xb + 8).attr('y', ly + 4).attr('class', 'strong').text(`${r.recent_points} ${RX.cat[r.cat]}`));
+  });
+</script>
+
+<script>
+  // 球员
+  dash.draw('values', (el) => {
+    const rows = RX.rows('players');
+    if (!rows) { RX.empty(el, 'players'); return; }
+    const list = rows.filter((r) => r.value !== null);
+    const W = el.clientWidth || 320, rowH = 21, left = Math.min(140, W * 0.42), right = 40, H = list.length * rowH + 6;
+    const ext = Math.max(1, d3.max(list, (r) => Math.abs(r.value)));
+    const x = d3.scaleLinear().domain([-ext, ext]).range([left, W - right]);
+    const svg = RX.svg(el, W, H, '我的球员按加权价值排序');
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H).style('stroke', 'var(--cds-chart-axis)');
+    list.forEach((r, i) => {
+      const y = i * rowH + 2;
+      if (r.rank === 11) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y - 1).attr('y2', y - 1).style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+      svg.append('text').attr('x', 0).attr('y', y + 14).attr('class', r.rank <= 10 ? 'strong' : null).text(`${r.rank}. ${r.name}`);
+      const x0 = x(Math.min(0, r.value)), x1 = x(Math.max(0, r.value));
+      svg.append('rect').attr('x', x0).attr('y', y + 4).attr('width', Math.max(1, x1 - x0)).attr('height', 12).attr('rx', 2)
+        .style('fill', r.rank <= 10 ? dash.colors[0] : 'var(--cds-chart-muted)').style('opacity', r.status === 'OUT' ? 0.4 : 1);
+      svg.append('text').attr('x', W).attr('y', y + 14).attr('text-anchor', 'end').text(RX.signed(r.value, 1));
+      const hit = svg.append('rect').attr('x', 0).attr('y', y).attr('width', W).attr('height', rowH).style('fill', 'transparent');
+      RX.hover(hit, el, () => [r.name + (r.status !== 'ACTIVE' ? `（${RX.status[r.status] || r.status}）` : ''),
+        `${r.PTS} 分 ${r.REB} 板 ${r.AST} 助 ${r.STL} 断 ${r.BLK} 帽 ${r['3PM']} 三分`,
+        `投篮 ${r['FG%'] === null ? '—' : RX.pct(r['FG%'])}，罚球 ${r['FT%'] === null ? '—' : RX.pct(r['FT%'])}，剩余 ${r.games_left} 场`]);
+    });
+  });
+
+  dash.draw('injuries', (el) => {
+    const rows = RX.rows('injuries');
+    if (!rows) { RX.empty(el, 'injuries'); return; }
+    if (!rows.length) { el.replaceChildren(RX.el('p', 'rx-sub', '目前没有伤病。')); return; }
+    el.replaceChildren(...rows.map((r) => {
+      const d = RX.el('div');
+      d.appendChild(RX.el('b', null, r.name));
+      d.appendChild(document.createTextNode(`${RX.status[r.status] || r.status}。${r.detail || ''}${r.updated ? `（${r.updated}）` : ''}${r.next_games ? ' 接下来：' + r.next_games : ''}`));
+      return d;
+    }));
+  });
+</script>
+
+<script>
+  // 查表
+  dash.draw('t-standings', (tb) => RX.table(tb, 'standings', [
+    {f: 'rank'}, {f: 'manager', cls: 'l'}, {f: 'points', fmt: (v) => RX.num(v, 1)},
+    {f: 'change', fmt: (v) => v ? RX.signed(v, 1) : '0', tone: RX.tone}, {f: 'gp'}, {f: 'games_left'},
+  ], {key: 'team'}));
+
+  dash.draw('t-post-cats', (tb) => RX.table(tb, 'post_cats', [
+    {f: 'cat', cls: 'l', fmt: (v) => RX.cat[v] || v},
+    {f: 'day', fmt: (v, r) => RX.isPct(r.cat) ? RX.signed(v, 4) : '+' + RX.num(v)},
+    {f: 'points_before'}, {f: 'points_after'},
+    {f: 'change', fmt: (v) => v ? RX.signed(v, 1) : '0', tone: RX.tone},
+    {f: 'passed_by', cls: 'l', fmt: (v) => v || '—'}, {f: 'passed', cls: 'l', fmt: (v) => v || '—'},
+  ], {key: 'cat'}));
+
+  dash.draw('t-post-players', (tb) => RX.table(tb, 'post_players', [
+    {f: 'name', cls: 'l'}, {f: 'slot', cls: 'l', fmt: (v) => RX.slot[v] || v},
+    {f: 'min'}, {f: 'PTS'}, {f: 'REB'}, {f: 'AST'}, {f: 'STL'}, {f: 'BLK'}, {f: '3PM'}, {f: 'fg'}, {f: 'ft'},
+    {f: 'score', fmt: (v) => RX.signed(v, 2), tone: RX.tone},
+  ], {key: 'name', rowClass: (r) => r.active ? null : 'is-bench'}));
+
+  dash.draw('t-players', (tb) => RX.table(tb, 'players', [
+    {f: 'rank', fmt: (v) => v ?? '—'}, {f: 'name', cls: 'l'}, {f: 'value', fmt: (v) => v === null ? '—' : RX.signed(v, 2)},
+    {f: 'PTS'}, {f: 'REB'}, {f: 'AST'}, {f: 'STL'}, {f: 'BLK'}, {f: '3PM'},
+    {f: 'FG%', fmt: (v) => v === null ? '—' : RX.pct(v)}, {f: 'FT%', fmt: (v) => v === null ? '—' : RX.pct(v)}, {f: 'games_left'},
+  ], {key: 'name', rowClass: (r) => r.rank && r.rank <= 10 ? null : 'is-bench'}));
+
+  dash.draw('t-matchups', (tb) => RX.table(tb, 'matchups', [
+    {f: 'def_rank'}, {f: 'name', cls: 'l'}, {f: 'def_rating', fmt: (v) => RX.num(v, 1)}, {f: 'pace', fmt: (v) => RX.num(v, 1)},
+    {f: 'pace_rank'}, {f: 'opp_pts', fmt: (v) => RX.num(v, 1)}, {f: 'opp_reb', fmt: (v) => RX.num(v, 1)}, {f: 'opp_ast', fmt: (v) => RX.num(v, 1)},
+    {f: 'opp_3pm', fmt: (v) => RX.num(v, 1)}, {f: 'opp_blk', fmt: (v) => RX.num(v, 1)}, {f: 'opp_fg', fmt: (v) => RX.pct(v)},
+  ], {key: 'team'}));
+</script>
